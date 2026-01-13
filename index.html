@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galois理论可视化：方程求根塔与群对称</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --secondary-color: #3a0ca3;
+            --accent-color: #f72585;
+            --light-color: #f8f9fa;
+            --dark-color: #212529;
+            --success-color: #4cc9f0;
+            --warning-color: #ff9e00;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --radius: 8px;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            color: var(--dark-color);
+            min-height: 100vh;
+            padding-bottom: 40px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: white;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+        
+        h1 {
+            color: var(--secondary-color);
+            margin-bottom: 10px;
+            font-size: 2.5rem;
+        }
+        
+        .subtitle {
+            color: #666;
+            font-size: 1.1rem;
+            max-width: 800px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+        
+        .main-content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .panel {
+            background: white;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 20px;
+        }
+        
+        .controls-panel {
+            flex: 1;
+            min-width: 300px;
+        }
+        
+        .visualization-panel {
+            flex: 2;
+            min-width: 500px;
+            min-height: 600px;
+        }
+        
+        h2 {
+            color: var(--primary-color);
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #444;
+        }
+        
+        input, select, button {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: var(--radius);
+            font-size: 1rem;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        button:hover {
+            background-color: var(--secondary-color);
+            transform: translateY(-2px);
+        }
+        
+        button.secondary {
+            background-color: #6c757d;
+        }
+        
+        button.secondary:hover {
+            background-color: #5a6268;
+        }
+        
+        .equation-display {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: var(--radius);
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 1.2rem;
+            border-left: 4px solid var(--primary-color);
+        }
+        
+        #complex-plane {
+            width: 100%;
+            height: 300px;
+            background-color: #f8f9fa;
+            border-radius: var(--radius);
+            margin-bottom: 20px;
+        }
+        
+        #tower-container {
+            width: 100%;
+            height: 300px;
+            background-color: #f8f9fa;
+            border-radius: var(--radius);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .info-panel {
+            margin-top: 20px;
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: var(--radius);
+            border-left: 4px solid var(--success-color);
+        }
+        
+        .info-panel h3 {
+            color: var(--secondary-color);
+            margin-bottom: 10px;
+        }
+        
+        .info-panel p {
+            margin-bottom: 10px;
+            line-height: 1.5;
+        }
+        
+        .group-elements {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .group-element {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 8px 12px;
+            border-radius: var(--radius);
+            font-weight: 600;
+            font-family: monospace;
+        }
+        
+        .step-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+        
+        .step-info {
+            font-weight: 600;
+            color: var(--secondary-color);
+        }
+        
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .slider-container input {
+            flex: 1;
+        }
+        
+        .slider-value {
+            font-weight: 600;
+            min-width: 40px;
+            text-align: center;
+        }
+        
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 15px;
+            justify-content: center;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+        
+        @media (max-width: 1024px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .visualization-panel {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-project-diagram"></i> Galois理论可视化：方程求根塔与群对称</h1>
+            <p class="subtitle">探索n次代数方程的根、域扩展塔和Galois群对称性之间的深刻联系。通过交互式可视化理解Galois理论的核心思想。</p>
+        </header>
+        
+        <div class="main-content">
+            <div class="panel controls-panel">
+                <h2><i class="fas fa-sliders-h"></i> 控制面板</h2>
+                
+                <div class="form-group">
+                    <label for="equation-select"><i class="fas fa-calculator"></i> 选择方程</label>
+                    <select id="equation-select">
+                        <option value="quadratic">二次方程: x² - 2 = 0 (根: ±√2)</option>
+                        <option value="cubic">三次方程: x³ - 2 = 0 (根: ³√2, ω³√2, ω²³√2)</option>
+                        <option value="quartic">四次方程: x⁴ - 2 = 0 (根: ±⁴√2, ±i⁴√2)</option>
+                        <option value="cyclotomic">分圆方程: x⁴ + 1 = 0 (根: e^(πi/4), e^(3πi/4), e^(5πi/4), e^(7πi/4))</option>
+                        <option value="custom">自定义方程</option>
+                    </select>
+                </div>
+                
+                <div id="custom-equation-input" class="form-group" style="display: none;">
+                    <label for="equation-input"><i class="fas fa-edit"></i> 输入方程 (格式: x^n + a_{n-1}x^{n-1} + ... + a_0 = 0)</label>
+                    <input type="text" id="equation-input" placeholder="例如: x^3 - 3x + 1">
+                </div>
+                
+                <div class="form-group">
+                    <label for="visualization-type"><i class="fas fa-eye"></i> 可视化类型</label>
+                    <select id="visualization-type">
+                        <option value="roots">复数平面上的根</option>
+                        <option value="tower">域扩展塔</option>
+                        <option value="group">Galois群对称性</option>
+                        <option value="combined">综合可视化</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <div class="slider-container">
+                        <label for="animation-speed"><i class="fas fa-tachometer-alt"></i> 动画速度</label>
+                        <input type="range" id="animation-speed" min="1" max="10" value="5">
+                        <span class="slider-value" id="speed-value">5</span>
+                    </div>
+                </div>
+                
+                <div class="btn-group">
+                    <button id="visualize-btn">
+                        <i class="fas fa-play"></i> 可视化方程
+                    </button>
+                    <button id="reset-btn" class="secondary">
+                        <i class="fas fa-redo"></i> 重置
+                    </button>
+                </div>
+                
+                <div class="equation-display">
+                    <div id="equation-render">方程将在这里显示</div>
+                </div>
+                
+                <div class="info-panel">
+                    <h3><i class="fas fa-info-circle"></i> Galois理论简介</h3>
+                    <p>Galois理论建立了域扩展和群之间的对应关系。对于多项式方程，其Galois群描述了根的对称性。方程的根塔（域扩展序列）对应Galois群的子群序列。</p>
+                    <p>当Galois群是可解群时，方程可以用根式求解。这正是阿贝尔-鲁菲尼定理的核心：五次及以上一般方程没有根式解。</p>
+                </div>
+            </div>
+            
+            <div class="panel visualization-panel">
+                <h2><i class="fas fa-chart-line"></i> 可视化</h2>
+                
+                <div id="complex-plane"></div>
+                
+                <div id="tower-container"></div>
+                
+                <div class="step-controls">
+                    <button id="prev-step" class="secondary">
+                        <i class="fas fa-chevron-left"></i> 上一步
+                    </button>
+                    <div class="step-info">步骤: <span id="step-number">0</span>/<span id="total-steps">0</span></div>
+                    <button id="next-step">
+                        下一步 <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+                
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #f72585;"></div>
+                        <span>方程的根</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #4361ee;"></div>
+                        <span>添加的元素</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #4cc9f0;"></div>
+                        <span>域扩展</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #ff9e00;"></div>
+                        <span>对称操作</span>
+                    </div>
+                </div>
+                
+                <div class="info-panel" id="visualization-info">
+                    <h3><i class="fas fa-lightbulb"></i> 解释</h3>
+                    <p>选择一个方程并点击"可视化方程"开始。可视化将展示方程的根在复平面上的位置，以及通过添加根构建的域扩展塔。右侧的控制按钮可以逐步查看域扩展过程。</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>Galois理论可视化 | 设计用于数学教育目的 | 基于Évariste Galois的原始思想</p>
+            <p>部署说明: 将此HTML文件上传到GitHub Pages或其他静态网站托管服务</p>
+        </div>
+    </div>
+
+    <script>
+        // 方程数据
+        const equations = {
+            quadratic: {
+                name: "x² - 2 = 0",
+                latex: "x^2 - 2 = 0",
+                degree: 2,
+                roots: [
+                    {re: Math.sqrt(2), im: 0, label: "√2"},
+                    {re: -Math.sqrt(2), im: 0, label: "-√2"}
+                ],
+                tower: [
+                    {base: "ℚ", extension: "√2", newField: "ℚ(√2)", group: "C₂", step: 1},
+                    {base: "ℚ(√2)", extension: "None", newField: "ℚ(√2)", group: "{e}", step: 2}
+                ],
+                galoisGroup: {
+                    name: "C₂ (2阶循环群)",
+                    order: 2,
+                    elements: ["e", "σ"],
+                    description: "交换√2和-√2的对称操作"
+                }
+            },
+            cubic: {
+                name: "x³ - 2 = 0",
+                latex: "x^3 - 2 = 0",
+                degree: 3,
+                roots: [
+                    {re: Math.cbrt(2), im: 0, label: "³√2"},
+                    {re: -Math.cbrt(2)/2, im: Math.cbrt(2)*Math.sqrt(3)/2, label: "ω³√2"},
+                    {re: -Math.cbrt(2)/2, im: -Math.cbrt(2)*Math.sqrt(3)/2, label: "ω²³√2"}
+                ],
+                tower: [
+                    {base: "ℚ", extension: "³√2", newField: "ℚ(³√2)", group: "S₃", step: 1},
+                    {base: "ℚ(³√2)", extension: "ω", newField: "ℚ(³√2, ω)", group: "C₂", step: 2},
+                    {base: "ℚ(³√2, ω)", extension: "None", newField: "ℚ(³√2, ω)", group: "{e}", step: 3}
+                ],
+                galoisGroup: {
+                    name: "S₃ (3次对称群)",
+                    order: 6,
+                    elements: ["e", "(12)", "(13)", "(23)", "(123)", "(132)"],
+                    description: "三个根的所有排列"
+                }
+            },
+            quartic: {
+                name: "x⁴ - 2 = 0",
+                latex: "x^4 - 2 = 0",
+                degree: 4,
+                roots: [
+                    {re: Math.pow(2, 0.25), im: 0, label: "⁴√2"},
+                    {re: 0, im: Math.pow(2, 0.25), label: "i⁴√2"},
+                    {re: -Math.pow(2, 0.25), im: 0, label: "-⁴√2"},
+                    {re: 0, im: -Math.pow(2, 0.25), label: "-i⁴√2"}
+                ],
+                tower: [
+                    {base: "ℚ", extension: "⁴√2", newField: "ℚ(⁴√2)", group: "D₈", step: 1},
+                    {base: "ℚ(⁴√2)", extension: "i", newField: "ℚ(⁴√2, i)", group: "C₂", step: 2},
+                    {base: "ℚ(⁴√2, i)", extension: "None", newField: "ℚ(⁴√2, i)", group: "{e}", step: 3}
+                ],
+                galoisGroup: {
+                    name: "D₈ (8阶二面体群)",
+                    order: 8,
+                    elements: ["e", "r", "r²", "r³", "s", "sr", "sr²", "sr³"],
+                    description: "正方形的对称群，对应四个根的对称性"
+                }
+            },
+            cyclotomic: {
+                name: "x⁴ + 1 = 0",
+                latex: "x^4 + 1 = 0",
+                degree: 4,
+                roots: [
+                    {re: Math.cos(Math.PI/4), im: Math.sin(Math.PI/4), label: "e^{πi/4}"},
+                    {re: Math.cos(3*Math.PI/4), im: Math.sin(3*Math.PI/4), label: "e^{3πi/4}"},
+                    {re: Math.cos(5*Math.PI/4), im: Math.sin(5*Math.PI/4), label: "e^{5πi/4}"},
+                    {re: Math.cos(7*Math.PI/4), im: Math.sin(7*Math.PI/4), label: "e^{7πi/4}"}
+                ],
+                tower: [
+                    {base: "ℚ", extension: "i", newField: "ℚ(i)", group: "C₂×C₂", step: 1},
+                    {base: "ℚ(i)", extension: "√2", newField: "ℚ(i, √2)", group: "C₂", step: 2},
+                    {base: "ℚ(i, √2)", extension: "None", newField: "ℚ(i, √2)", group: "{e}", step: 3}
+                ],
+                galoisGroup: {
+                    name: "C₂×C₂ (克莱因四元群)",
+                    order: 4,
+                    elements: ["e", "a", "b", "ab"],
+                    description: "交换群，每个非单位元的阶为2"
+                }
+            }
+        };
+        
+        // 当前状态
+        let currentEquation = equations.quadratic;
+        let currentStep = 0;
+        let maxStep = 0;
+        let animationSpeed = 5;
+        
+        // DOM元素
+        const equationSelect = document.getElementById('equation-select');
+        const customEquationInput = document.getElementById('custom-equation-input');
+        const equationInput = document.getElementById('equation-input');
+        const visualizationType = document.getElementById('visualization-type');
+        const animationSpeedSlider = document.getElementById('animation-speed');
+        const speedValue = document.getElementById('speed-value');
+        const visualizeBtn = document.getElementById('visualize-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const equationRender = document.getElementById('equation-render');
+        const complexPlane = document.getElementById('complex-plane');
+        const towerContainer = document.getElementById('tower-container');
+        const prevStepBtn = document.getElementById('prev-step');
+        const nextStepBtn = document.getElementById('next-step');
+        const stepNumber = document.getElementById('step-number');
+        const totalSteps = document.getElementById('total-steps');
+        const visualizationInfo = document.getElementById('visualization-info');
+        
+        // 事件监听器
+        equationSelect.addEventListener('change', function() {
+            if (this.value === 'custom') {
+                customEquationInput.style.display = 'block';
+            } else {
+                customEquationInput.style.display = 'none';
+                currentEquation = equations[this.value];
+                updateEquationDisplay();
+            }
+        });
+        
+        animationSpeedSlider.addEventListener('input', function() {
+            animationSpeed = parseInt(this.value);
+            speedValue.textContent = animationSpeed;
+        });
+        
+        visualizeBtn.addEventListener('click', visualizeEquation);
+        resetBtn.addEventListener('click', resetVisualization);
+        prevStepBtn.addEventListener('click', prevStep);
+        nextStepBtn.addEventListener('click', nextStep);
+        
+        // 初始化
+        function init() {
+            updateEquationDisplay();
+            createComplexPlane();
+            createTowerVisualization();
+            updateStepControls();
+        }
+        
+        // 更新方程显示
+        function updateEquationDisplay() {
+            equationRender.innerHTML = `$$${currentEquation.latex}$$`;
+            MathJax.typesetPromise([equationRender]).catch(err => console.log(err));
+        }
+        
+        // 创建复数平面可视化
+        function createComplexPlane() {
+            // 清除之前的内容
+            complexPlane.innerHTML = '';
+            
+            const width = complexPlane.clientWidth;
+            const height = complexPlane.clientHeight;
+            const margin = {top: 20, right: 20, bottom: 30, left: 40};
+            const innerWidth = width - margin.left - margin.right;
+            const innerHeight = height - margin.top - margin.bottom;
+            
+            // 创建SVG
+            const svg = d3.select("#complex-plane")
+                .append("svg")
+                .attr("width", width)
+                .attr("height", height)
+                .append("g")
+                .attr("transform", `translate(${margin.left},${margin.top})`);
+            
+            // 创建坐标轴比例尺
+            const xScale = d3.scaleLinear()
+                .domain([-3, 3])
+                .range([0, innerWidth]);
+            
+            const yScale = d3.scaleLinear()
+                .domain([-3, 3])
+                .range([innerHeight, 0]);
+            
+            // 添加坐标轴
+            svg.append("g")
+                .attr("transform", `translate(0,${innerHeight/2})`)
+                .call(d3.axisBottom(xScale).ticks(5));
+            
+            svg.append("g")
+                .attr("transform", `translate(${innerWidth/2},0)`)
+                .call(d3.axisLeft(yScale).ticks(5));
+            
+            // 添加实轴和虚轴标签
+            svg.append("text")
+                .attr("x", innerWidth - 10)
+                .attr("y", innerHeight/2 - 10)
+                .attr("text-anchor", "end")
+                .style("font-size", "12px")
+                .text("Re");
+            
+            svg.append("text")
+                .attr("x", innerWidth/2 + 10)
+                .attr("y", 10)
+                .attr("text-anchor", "start")
+                .style("font-size", "12px")
+                .text("Im");
+            
+            // 添加单位圆
+            const circleRadius = Math.min(innerWidth, innerHeight) / 6;
+            svg.append("circle")
+                .attr("cx", innerWidth/2)
+                .attr("cy", innerHeight/2)
+                .attr("r", circleRadius)
+                .style("fill", "none")
+                .style("stroke", "#ccc")
+                .style("stroke-dasharray", "3,3");
+            
+            // 绘制根
+            currentEquation.roots.forEach((root, i) => {
+                const x = xScale(root.re);
+                const y = yScale(root.im);
+                
+                // 绘制点
+                svg.append("circle")
+                    .attr("cx", x)
+                    .attr("cy", y)
+                    .attr("r", 8)
+                    .style("fill", "#f72585")
+                    .style("stroke", "#fff")
+                    .style("stroke-width", "2");
+                
+                // 添加标签
+                svg.append("text")
+                    .attr("x", x + 10)
+                    .attr("y", y - 10)
+                    .attr("text-anchor", "start")
+                    .style("font-size", "12px")
+                    .style("font-weight", "bold")
+                    .style("fill", "#f72585")
+                    .text(root.label || `r${i+1}`);
+            });
+            
+            // 添加标题
+            svg.append("text")
+                .attr("x", innerWidth/2)
+                .attr("y", -5)
+                .attr("text-anchor", "middle")
+                .style("font-size", "14px")
+                .style("font-weight", "bold")
+                .text("复数平面上的根");
+        }
+        
+        // 创建求根塔可视化
+        function createTowerVisualization() {
+            // 清除之前的内容
+            towerContainer.innerHTML = '';
+            
+            const width = towerContainer.clientWidth;
+            const height = towerContainer.clientHeight;
+            
+            // 创建SVG
+            const svg = d3.select("#tower-container")
+                .append("svg")
+                .attr("width", width)
+                .attr("height", height);
+            
+            // 根据当前步骤更新可视化
+            updateTowerVisualization(svg, width, height);
+        }
+        
+        // 更新求根塔可视化
+        function updateTowerVisualization(svg, width, height) {
+            // 清除之前的内容
+            svg.selectAll("*").remove();
+            
+            const towerHeight = height - 100;
+            const stepHeight = towerHeight / currentEquation.tower.length;
+            const centerX = width / 2;
+            
+            // 绘制域扩展塔
+            currentEquation.tower.forEach((level, i) => {
+                const y = 50 + i * stepHeight;
+                const isCurrentStep = i === currentStep;
+                
+                // 绘制连接线
+                if (i > 0) {
+                    svg.append("line")
+                        .attr("x1", centerX)
+                        .attr("y1", y - stepHeight/2)
+                        .attr("x2", centerX)
+                        .attr("y2", y - stepHeight/2 + 20)
+                        .style("stroke", "#4cc9f0")
+                        .style("stroke-width", "2");
+                }
+                
+                // 绘制域框
+                svg.append("rect")
+                    .attr("x", centerX - 100)
+                    .attr("y", y)
+                    .attr("width", 200)
+                    .attr("height", stepHeight/2)
+                    .style("fill", isCurrentStep ? "#4cc9f0" : "#e9ecef")
+                    .style("stroke", "#4361ee")
+                    .style("stroke-width", isCurrentStep ? "3" : "1")
+                    .style("rx", "5");
+                
+                // 添加域标签
+                svg.append("text")
+                    .attr("x", centerX)
+                    .attr("y", y + stepHeight/4)
+                    .attr("text-anchor", "middle")
+                    .attr("dominant-baseline", "middle")
+                    .style("font-size", "14px")
+                    .style("font-weight", "bold")
+                    .style("fill", isCurrentStep ? "#fff" : "#333")
+                    .text(level.base);
+                
+                // 添加扩展信息（如果不是最后一步）
+                if (i < currentEquation.tower.length - 1) {
+                    const extensionY = y + stepHeight/2 + 20;
+                    
+                    // 绘制扩展箭头
+                    svg.append("line")
+                        .attr("x1", centerX)
+                        .attr("y1", y + stepHeight/2)
+                        .attr("x2", centerX)
+                        .attr("y2", extensionY - 10)
+                        .style("stroke", "#4361ee")
+                        .style("stroke-width", "2")
+                        .style("stroke-dasharray", "5,5");
+                    
+                    // 绘制扩展框
+                    svg.append("rect")
+                        .attr("x", centerX - 80)
+                        .attr("y", extensionY)
+                        .attr("width", 160)
+                        .attr("height", 30)
+                        .style("fill", isCurrentStep ? "#4361ee" : "#adb5bd")
+                        .style("stroke", "#4361ee")
+                        .style("stroke-width", "1")
+                        .style("rx", "5");
+                    
+                    // 添加扩展标签
+                    svg.append("text")
+                        .attr("x", centerX)
+                        .attr("y", extensionY + 15)
+                        .attr("text-anchor", "middle")
+                        .attr("dominant-baseline", "middle")
+                        .style("font-size", "12px")
+                        .style("font-weight", "bold")
+                        .style("fill", isCurrentStep ? "#fff" : "#333")
+                        .text(`添加: ${level.extension}`);
+                    
+                    // 添加Galois子群信息
+                    svg.append("text")
+                        .attr("x", centerX)
+                        .attr("y", extensionY + 40)
+                        .attr("text-anchor", "middle")
+                        .attr("dominant-baseline", "middle")
+                        .style("font-size", "11px")
+                        .style("fill", "#666")
+                        .text(`Galois子群: ${level.group}`);
+                }
+                
+                // 在底部显示最终域
+                if (i === currentEquation.tower.length - 1) {
+                    svg.append("text")
+                        .attr("x", centerX)
+                        .attr("y", y + stepHeight/2 + 30)
+                        .attr("text-anchor", "middle")
+                        .style("font-size", "12px")
+                        .style("fill", "#3a0ca3")
+                        .style("font-weight", "bold")
+                        .text(`分裂域: ${level.newField}`);
+                }
+            });
+            
+            // 添加标题
+            svg.append("text")
+                .attr("x", centerX)
+                .attr("y", 30)
+                .attr("text-anchor", "middle")
+                .style("font-size", "16px")
+                .style("font-weight", "bold")
+                .text("域扩展塔与Galois对应");
+        }
+        
+        // 可视化方程
+        function visualizeEquation() {
+            if (equationSelect.value === 'custom' && equationInput.value.trim()) {
+                // 处理自定义方程
+                try {
+                    const customEq = parseCustomEquation(equationInput.value.trim());
+                    if (customEq) {
+                        currentEquation = customEq;
+                        updateEquationDisplay();
+                    } else {
+                        alert("无法解析自定义方程。请使用类似 'x^3 - 3x + 1' 的格式。");
+                        return;
+                    }
+                } catch (e) {
+                    alert("自定义方程解析错误: " + e.message);
+                    return;
+                }
+            }
+            
+            // 重置步骤
+            currentStep = 0;
+            maxStep = currentEquation.tower.length - 1;
+            
+            // 更新可视化
+            createComplexPlane();
+            createTowerVisualization();
+            updateStepControls();
+            updateVisualizationInfo();
+            
+            // 显示Galois群信息
+            showGaloisGroupInfo();
+        }
+        
+        // 解析自定义方程
+        function parseCustomEquation(equationStr) {
+            // 简化版本：为演示目的，我们返回一个预定义的方程
+            // 在实际应用中，这里需要实现完整的方程解析
+            if (equationStr.includes('x^3') && equationStr.includes('- 3x')) {
+                return {
+                    name: equationStr + " = 0",
+                    latex: equationStr + " = 0",
+                    degree: 3,
+                    roots: [
+                        {re: 1.532, im: 0, label: "r₁"},
+                        {re: -1.879, im: 0, label: "r₂"},
+                        {re: 0.347, im: 0, label: "r₃"}
+                    ],
+                    tower: [
+                        {base: "ℚ", extension: "Δ", newField: "ℚ(Δ)", group: "S₃", step: 1},
+                        {base: "ℚ(Δ)", extension: "α", newField: "ℚ(Δ, α)", group: "C₃", step: 2},
+                        {base: "ℚ(Δ, α)", extension: "None", newField: "ℚ(Δ, α)", group: "{e}", step: 3}
+                    ],
+                    galoisGroup: {
+                        name: "S₃ (3次对称群)",
+                        order: 6,
+                        elements: ["e", "(12)", "(13)", "(23)", "(123)", "(132)"],
+                        description: "不可约三次方程的Galois群是S₃或A₃"
+                    }
+                };
+            } else if (equationStr.includes('x^4')) {
+                return equations.quartic;
+            } else if (equationStr.includes('x^2')) {
+                return equations.quadratic;
+            } else {
+                return null;
+            }
+        }
+        
+        // 重置可视化
+        function resetVisualization() {
+            currentStep = 0;
+            updateStepControls();
+            createComplexPlane();
+            createTowerVisualization();
+            updateVisualizationInfo();
+        }
+        
+        // 上一步
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                updateStepControls();
+                createTowerVisualization();
+                updateVisualizationInfo();
+            }
+        }
+        
+        // 下一步
+        function nextStep() {
+            if (currentStep < maxStep) {
+                currentStep++;
+                updateStepControls();
+                createTowerVisualization();
+                updateVisualizationInfo();
+            }
+        }
+        
+        // 更新步骤控制
+        function updateStepControls() {
+            stepNumber.textContent = currentStep;
+            totalSteps.textContent = maxStep;
+            
+            // 更新按钮状态
+            prevStepBtn.disabled = currentStep === 0;
+            nextStepBtn.disabled = currentStep === maxStep;
+        }
+        
+        // 更新可视化信息
+        function updateVisualizationInfo() {
+            const stepInfo = currentEquation.tower[currentStep];
+            let infoText = "";
+            
+            if (currentStep === 0) {
+                infoText = `<p><strong>起始域:</strong> ${stepInfo.base}</p>
+                           <p><strong>第一步:</strong> 添加 ${stepInfo.extension} 到 ${stepInfo.base}，得到扩展域 ${stepInfo.newField}</p>
+                           <p><strong>Galois群:</strong> ${currentEquation.galoisGroup.name} (${currentEquation.galoisGroup.order}阶)</p>
+                           <p><strong>对应子群:</strong> ${stepInfo.group}</p>`;
+            } else if (currentStep === maxStep) {
+                infoText = `<p><strong>最终域:</strong> ${stepInfo.newField}，包含方程的所有根</p>
+                           <p><strong>分裂域:</strong> 方程在 ${stepInfo.newField} 中完全分裂</p>
+                           <p><strong>Galois对应:</strong> 子群序列对应域扩展塔，最终子群为平凡群 {e}</p>
+                           <p><strong>可解性:</strong> 由于Galois群 ${currentEquation.galoisGroup.name} 是可解群，该方程可以用根式求解</p>`;
+            } else {
+                infoText = `<p><strong>当前域:</strong> ${stepInfo.base}</p>
+                           <p><strong>第${currentStep+1}步:</strong> 添加 ${stepInfo.extension} 到 ${stepInfo.base}，得到扩展域 ${stepInfo.newField}</p>
+                           <p><strong>Galois群:</strong> ${currentEquation.galoisGroup.name}</p>
+                           <p><strong>对应子群:</strong> ${stepInfo.group}</p>
+                           <p><strong>剩余步骤:</strong> ${maxStep - currentStep}</p>`;
+            }
+            
+            visualizationInfo.innerHTML = `<h3><i class="fas fa-lightbulb"></i> 解释</h3>${infoText}`;
+        }
+        
+        // 显示Galois群信息
+        function showGaloisGroupInfo() {
+            const group = currentEquation.galoisGroup;
+            const groupElements = document.createElement('div');
+            groupElements.className = 'group-elements';
+            
+            group.elements.forEach(element => {
+                const el = document.createElement('div');
+                el.className = 'group-element';
+                el.textContent = element;
+                groupElements.appendChild(el);
+            });
+            
+            // 添加到控制面板
+            const infoPanel = document.querySelector('.controls-panel .info-panel');
+            const groupInfo = document.createElement('div');
+            groupInfo.id = 'galois-group-info';
+            groupInfo.innerHTML = `
+                <h3><i class="fas fa-symmetry"></i> Galois群: ${group.name}</h3>
+                <p><strong>阶:</strong> ${group.order}</p>
+                <p><strong>描述:</strong> ${group.description}</p>
+                <p><strong>群元素:</strong></p>
+            `;
+            groupInfo.appendChild(groupElements);
+            
+            // 移除旧的群信息
+            const oldInfo = document.getElementById('galois-group-info');
+            if (oldInfo) oldInfo.remove();
+            
+            infoPanel.parentNode.insertBefore(groupInfo, infoPanel.nextSibling);
+        }
+        
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
